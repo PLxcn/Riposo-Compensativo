@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Riposo compensativo</title>
+<meta name="claude:search" content="Calendario per registrare i giorni lavorati e i riposi compensativi maturati e goduti, con saldo, scadenze e giorni festivi evidenziati.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#f6f7f9;--card:#ffffff;--text:#1d2330;--muted:#6b7280;--border:#e3e6eb;--accent:#2563eb;
+  --work:#b45309;--workbg:#fef3c7;--rest:#047857;--restbg:#d1fae5;--danger:#dc2626;--holiday:#dc2626;color-scheme:light}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){--bg:#0f1115;--card:#181b22;--text:#e8eaf0;--muted:#9aa3b2;--border:#2a2f3a;--accent:#60a5fa;
+    --work:#fbbf24;--workbg:#3b2f10;--rest:#34d399;--restbg:#123628;--danger:#f87171;--holiday:#f87171;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#0f1115;--card:#181b22;--text:#e8eaf0;--muted:#9aa3b2;--border:#2a2f3a;--accent:#60a5fa;
+  --work:#fbbf24;--workbg:#3b2f10;--rest:#34d399;--restbg:#123628;--danger:#f87171;--holiday:#f87171;color-scheme:dark}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 12px}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.nav .month{font-size:17px;font-weight:600}
+button{font:inherit;color:var(--text);cursor:pointer}
+.btn{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:8px 12px;font-size:14px}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.mode{padding:10px 6px;border:1px solid var(--border);border-radius:10px;background:var(--card);font-size:14px}
+.mode.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.cal{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.wd{font-size:12px;color:var(--muted);text-align:center;padding:4px 0}
+.day{aspect-ratio:1;border:0;border-radius:10px;background:transparent;font-size:15px;padding:0}
+.day.blank{visibility:hidden}
+.day.sun,.day.hol{color:var(--holiday)}
+.day.today{outline:1px solid var(--accent);outline-offset:-1px}
+.day.work{background:var(--workbg);color:var(--work);font-weight:700}
+.day.rest{background:var(--restbg);color:var(--rest);font-weight:700}
+.legend{font-size:12px;color:var(--muted);margin-top:10px;display:flex;gap:12px;flex-wrap:wrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 6px;text-align:center}
+.stat b{display:block;font-size:24px}
+.stat span{font-size:12px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px}
+.item{display:flex;justify-content:space-between;gap:8px;padding:8px 0;font-size:14px}
+.item + .item{border-top:1px solid var(--border)}
+.late{color:var(--danger);font-weight:600}
+.empty{color:var(--muted);font-size:14px;margin:0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+input[type=number]{width:84px;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit}
+.warn{color:var(--danger);font-size:13px;margin-top:8px}
+.hint{color:var(--muted);font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Riposo compensativo</h1>
+
+  <div class="nav">
+    <button class="btn" id="prev" aria-label="Mese precedente">&lsaquo;</button>
+    <div class="month" id="month"></div>
+    <button class="btn" id="next" aria-label="Mese successivo">&rsaquo;</button>
+  </div>
+  <div style="text-align:center"><button class="btn" id="today">Oggi</button></div>
+
+  <div class="modes">
+    <button class="mode on" data-mode="work">Ho lavorato</button>
+    <button class="mode" data-mode="rest">Riposo goduto</button>
+    <button class="mode" data-mode="clear">Rimuovi</button>
+  </div>
+
+  <div class="cal">
+    <div class="grid" id="grid"></div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--workbg)"></i>Lavorato</span>
+      <span><i class="sw" style="background:var(--restbg)"></i>Riposo goduto</span>
+      <span style="color:var(--holiday)">Domenica e festivi</span>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b id="sMat">0</b><span>Maturati</span></div>
+    <div class="stat"><b id="sGod">0</b><span>Goduti</span></div>
+    <div class="stat"><b id="sSal">0</b><span>Saldo</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Riposi da recuperare</h2>
+    <div id="pending"></div>
+    <div id="warn"></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span>Giorni entro cui goderlo</span>
+      <input type="number" id="deadline" min="1" max="365" value="60">
+    </div>
+    <p class="hint">Imposta il termine previsto dal tuo contratto (CCNL) o dagli accordi aziendali.</p>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="exp">Salva</button>
+      <label class="btn" style="cursor:pointer">Importa<input type="file" id="imp" accept=".json,application/json" style="display:none"></label>
+    </div>
+    <p class="hint" id="saveMsg">Tocca Salva quando hai finito.</p>
+  </div>
+</div>
+
+<script>
+const KEY = 'riposo-comp-v1';
+const WD = ['L','M','M','G','V','S','D'];
+const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+
+let state = { days: {}, deadline: 60 };
+try {
+  const s = JSON.parse(localStorage.getItem(KEY));
+  if (s && typeof s === 'object') {
+    if (s.days && typeof s.days === 'object') state.days = s.days;
+    if (Number.isFinite(s.deadline)) state.deadline = s.deadline;
+  }
+} catch (e) { /* storage non disponibile: si parte vuoti */ }
+
+let view = new Date();
+view.setDate(1);
+let mode = 'work';
+
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    return true;
+  } catch (e) {
+    document.getElementById('saveMsg').textContent = 'Attenzione: il browser non permette di salvare. Tocca Salva per scaricare una copia dei dati.';
+    return false;
+  }
+}
+
+function key(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function parse(k) {
+  const [y, m, d] = k.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function fmt(d) {
+  return d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function easter(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100;
+  const dd = Math.floor(b / 4), ee = b % 4, ff = Math.floor((b + 8) / 25);
+  const gg = Math.floor((b - ff + 1) / 3), hh = (19 * a + b - dd - gg + 15) % 30;
+  const ii = Math.floor(c / 4), kk = c % 4, ll = (32 + 2 * ee + 2 * ii - hh - kk) % 7;
+  const mm = Math.floor((a + 11 * hh + 22 * ll) / 451);
+  const month = Math.floor((hh + ll - 7 * mm + 114) / 31);
+  const day = ((hh + ll - 7 * mm + 114) % 31) + 1;
+  return new Date(y, month - 1, day);
+}
+
+function holidaysFor(y) {
+  const h = {};
+  const fixed = [
+    [1, 1, 'Capodanno'], [1, 6, 'Epifania'], [4, 25, 'Festa della Liberazione'],
+    [5, 1, 'Festa del Lavoro'], [6, 2, 'Festa della Repubblica'], [8, 15, 'Ferragosto'],
+    [11, 1, 'Ognissanti'], [12, 8, 'Immacolata Concezione'], [12, 25, 'Natale'], [12, 26, 'Santo Stefano']
+  ];
+  fixed.forEach(([m, d, n]) => { h[key(new Date(y, m - 1, d))] = n; });
+  const e = easter(y);
+  h[key(new Date(e.getFullYear(), e.getMonth(), e.getDate() + 1))] = 'Lunedì dell’Angelo';
+  return h;
+}
+
+// Abbina ogni riposo goduto al giorno lavorato più vecchio non ancora abbinato
+function calc() {
+  const works = Object.keys(state.days).filter(k => state.days[k].t === 'work').sort();
+  const rests = Object.keys(state.days).filter(k => state.days[k].t === 'rest').sort();
+  const matched = {};
+  const unmatched = [];
+  rests.forEach(r => {
+    const w = works.find(x => !matched[x] && x <= r);
+    if (w) matched[w] = r; else unmatched.push(r);
+  });
+  return { works, rests, matched, unmatched };
+}
+
+function tap(k) {
+  if (mode === 'clear') {
+    delete state.days[k];
+  } else if (state.days[k] && state.days[k].t === mode) {
+    delete state.days[k];
+  } else {
+    state.days[k] = { t: mode };
+  }
+  save();
+  render();
+}
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+function render() {
+  const y = view.getFullYear(), m = view.getMonth();
+  document.getElementById('month').textContent = MESI[m] + ' ' + y;
+
+  const H = Object.assign({}, holidaysFor(y - 1), holidaysFor(y), holidaysFor(y + 1));
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  WD.forEach(w => grid.appendChild(el('div', 'wd', w)));
+
+  const first = new Date(y, m, 1);
+  const offset = (first.getDay() + 6) % 7;
+  const days = new Date(y, m + 1, 0).getDate();
+  const todayKey = key(new Date());
+
+  for (let i = 0; i < offset; i++) grid.appendChild(el('div', 'day blank'));
+
+  for (let d = 1; d <= days; d++) {
+    const dt = new Date(y, m, d);
+    const k = key(dt);
+    const s = state.days[k];
+    const classes = ['day'];
+    if (dt.getDay() === 0) classes.push('sun');
+    if (H[k]) classes.push('hol');
+    if (k === todayKey) classes.push('today');
+    if (s) classes.push(s.t);
+    const btn = el('button', classes.join(' '), String(d));
+    if (H[k]) btn.title = H[k];
+    btn.setAttribute('aria-label', d + ' ' + MESI[m] + (s ? (s.t === 'work' ? ', lavorato' : ', riposo goduto') : ''));
+    btn.addEventListener('click', () => tap(k));
+    grid.appendChild(btn);
+  }
+
+  const { works, rests, matched, unmatched } = calc();
+  const pending = works.filter(w => !matched[w]);
+  document.getElementById('sMat').textContent = works.length;
+  document.getElementById('sGod').textContent = rests.length;
+  document.getElementById('sSal').textContent = works.length - rests.length;
+
+  const today0 = new Date();
+  today0.setHours(0, 0, 0, 0);
+  const list = document.getElementById('pending');
+  list.innerHTML = '';
+  if (!pending.length) {
+    list.appendChild(el('p', 'empty', 'Nessun riposo da recuperare.'));
+  } else {
+    pending.forEach(w => {
+      const due = parse(w);
+      due.setDate(due.getDate() + state.deadline);
+      const late = due < today0;
+      const row = el('div', 'item');
+      row.appendChild(el('span', '', 'Lavorato ' + fmt(parse(w))));
+      row.appendChild(el('span', late ? 'late' : '', (late ? 'scaduto il ' : 'entro ') + fmt(due)));
+      list.appendChild(row);
+    });
+  }
+
+  const warn = document.getElementById('warn');
+  warn.innerHTML = '';
+  if (unmatched.length) {
+    warn.appendChild(el('div', 'warn', unmatched.length + ' riposo/i goduto/i senza un giorno lavorato precedente da abbinare.'));
+  }
+}
+
+document.querySelectorAll('.mode').forEach(b => {
+  b.addEventListener('click', () => {
+    mode = b.dataset.mode;
+    document.querySelectorAll('.mode').forEach(x => x.classList.toggle('on', x === b));
+  });
+});
+
+document.getElementById('prev').addEventListener('click', () => { view.setMonth(view.getMonth() - 1); render(); });
+document.getElementById('next').addEventListener('click', () => { view.setMonth(view.getMonth() + 1); render(); });
+document.getElementById('today').addEventListener('click', () => { view = new Date(); view.setDate(1); render(); });
+
+const dl = document.getElementById('deadline');
+dl.value = state.deadline;
+dl.addEventListener('change', () => {
+  const v = parseInt(dl.value, 10);
+  if (Number.isFinite(v) && v > 0) { state.deadline = v; save(); render(); }
+  else dl.value = state.deadline;
+});
+
+if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
+
+document.getElementById('exp').addEventListener('click', () => {
+  const ok = save();
+  const ora = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  if (ok) document.getElementById('saveMsg').textContent = 'Salvato alle ' + ora + '.';
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'riposo-compensativo-' + key(new Date()) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+});
+
+document.getElementById('imp').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const s = JSON.parse(r.result);
+      if (!s || typeof s.days !== 'object' || s.days === null) throw new Error('formato');
+      state.days = s.days;
+      if (Number.isFinite(s.deadline)) state.deadline = s.deadline;
+      dl.value = state.deadline;
+      save();
+      render();
+      document.getElementById('saveMsg').textContent = 'Copia importata correttamente.';
+    } catch (err) {
+      document.getElementById('saveMsg').textContent = 'File non valido: scegli una copia esportata da questa app.';
+    }
+  };
+  r.readAsText(f);
+  e.target.value = '';
+});
+
+render();
+</script>
+</body>
+</html>
